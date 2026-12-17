@@ -1301,7 +1301,24 @@ export class Paginator extends HTMLElement {
     // up as a stuttering turn. Now the view slides with a transform animation the compositor runs
     // on its own, and the scroll position is written once when it ends: the page lands exactly
     // where the scrollLeft-based turn did. Scrolled flow keeps the frame-by-frame scroll.
-    #slide = null // { anim, el, from, target, resolve }
+    #slide = null // { anim, el, from, target, resolve, duration }
+    /** 短于普通 300ms 的翻页动画; 0 表示用普通时长。滚轮连转时由阅读器设置 */
+    #turnMs = 0
+    setTurnDuration(ms) {
+        const n = Number(ms)
+        this.#turnMs = n > 0 && n < 300 ? n : 0
+    }
+    /** 把正在播的普通翻页加快到 ms, 后面的翻页也用这个时长 */
+    rushTurn(ms) {
+        this.setTurnDuration(ms)
+        const slide = this.#slide
+        if (!slide?.anim || !(slide.duration > this.#turnMs) || !(this.#turnMs > 0)) return
+        try {
+            if (slide.anim.playState === 'finished') return
+            slide.anim.playbackRate = slide.duration / this.#turnMs
+            slide.duration = this.#turnMs
+        } catch { /* 动画已经结束 */ }
+    }
     // The page reflowed (late image / font, resize) while a turn was sliding. #anchor is still the
     // page being left, so re-anchoring now would undo the turn: let it land, then re-anchor
     #reanchorAfterSlide = false
@@ -1321,15 +1338,18 @@ export class Paginator extends HTMLElement {
         // scrollLeft / scrollTop growing by d shows the content d px further left / up
         const to = this.scrollProp === 'scrollTop' ? `translateY(${-delta}px)` : `translateX(${-delta}px)`
         // cubic-bezier(.5, 1, .89, 1) is easeOutQuad, the curve of the old turn
+        // 滚轮连转三格以上时阅读器把 #turnMs 调短, 并给正在播的这一下加速
+        const duration = this.#turnMs > 0 ? this.#turnMs : 300
         const anim = el.animate([{ transform: 'none' }, { transform: to }],
-            { duration: 300, easing: 'cubic-bezier(.5, 1, .89, 1)', fill: 'forwards' })
+            { duration, easing: 'cubic-bezier(.5, 1, .89, 1)', fill: 'forwards' })
         return new Promise(resolve => {
-            const slide = { anim, el, from, target, resolve }
+            const slide = { anim, el, from, target, resolve, duration }
             this.#slide = slide
-            // commit the position and drop the transform in one task: they reach the screen together
-            anim.finished.then(() => {
-                if (this.#slide === slide) this.#stopSlide(true)
-            }, () => {})
+            // commit the position and drop the transform in one task: they reach the screen together.
+            // finished 被取消或元素拆掉时不会兑现, 超时照样落页, 否则翻页锁死以后滚轮和按钮都不再动
+            const finish = () => { if (this.#slide === slide) this.#stopSlide(true) }
+            anim.finished.then(finish, finish)
+            setTimeout(finish, duration + 120)
         })
     }
     // End a running slide: commit its target, or (a finger took over) keep the page where it is
@@ -1619,7 +1639,8 @@ export class Paginator extends HTMLElement {
             index: this.#adjacentIndex(dir),
             anchor: prev ? () => 1 : () => 0,
         })
-        if (shouldGo || !this.hasAttribute('animated')) await wait(100)
+        // 连转时不再多等 100ms, 否则短动画也被这一下拖回去
+        if ((shouldGo || !this.hasAttribute('animated')) && !(this.#turnMs > 0)) await wait(100)
         this.#locked = false
     }
     async prev(distance) {

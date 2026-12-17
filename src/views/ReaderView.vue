@@ -12,6 +12,7 @@ import { isTextLike } from '../services/format'
 import { convertToEpub, TEXT_EPUB_LAYOUT } from '../services/textToEpub'
 import { textViewForBook } from '../services/plainText'
 import { tapZone, turnDirection, zoneTurn, type TurnInput } from '../services/readerTapZone'
+import { createWheelTurnQueue, createWheelTurnState, readerWheelTurn, WHEEL_RUSH_MS } from '../services/wheelPageTurn'
 import { getReaderCSS, resolveReaderColors, resolveReaderTheme, HIGHLIGHT_COLORS, listenMarkStyle, type ListenMarkStyle } from '../services/readerTheme'
 import { drawHighlight, storedHighlightStyle, type HighlightStyle } from '../services/highlightStyle'
 import HighlightStylePicker from '../components/HighlightStylePicker.vue'
@@ -981,17 +982,29 @@ async function keepPositionAfterWindowChange() {
 }
 
 /**
- * 摸鱼模式 + 分页排版: 滚轮向下 = 下一页 (同 PageDown), 向上 = 上一页。
- * 普通阅读不改 (分页时滚轮本来不翻页); 触控板一次滑动会连发很多事件, 按时间节流成一页。
+ * 分页排版: 滚轮向下 = 下一页 (同 PageDown), 向上 = 上一页。
+ * 鼠标一格一页; 触控板一次滑动只翻一页。滚动排版仍由页面自己滚。
  */
-let stealthWheelAt = 0
-function stealthWheel(e: WheelEvent) {
-  if (!stealth.value || readerLayout.value.flow === 'scrolled') return
-  if (Math.abs(e.deltaY) < 4 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-  const now = Date.now()
-  if (now - stealthWheelAt < 350) return
-  stealthWheelAt = now
-  turnPage(e.deltaY > 0 ? 'next' : 'prev')
+const wheelPages = createWheelTurnState()
+/** 翻页动画没结束前渲染器会丢掉新的翻页; 连转的几格等这一页落地再翻, 三格以上改用短动画 */
+const wheelQueue = createWheelTurnQueue(async (dir, info) => {
+  const renderer = view?.renderer
+  if (!renderer) return 'edge'
+  if (dir === 'next' && renderer.atEnd) return 'edge'
+  if (dir === 'prev' && renderer.atStart) return 'edge'
+  renderer.setTurnDuration?.(info.rush ? WHEEL_RUSH_MS : 0)
+  const before = fraction.value
+  const started = performance.now()
+  await goPage(dir)
+  if (fraction.value !== before) return 'moved'
+  return performance.now() - started < 50 ? 'busy' : 'edge'
+}, {
+  onRush: () => view?.renderer?.rushTurn?.(WHEEL_RUSH_MS),
+  onIdle: () => view?.renderer?.setTurnDuration?.(0),
+})
+function onReaderWheel(e: WheelEvent) {
+  const dir = readerWheelTurn(e, wheelPages, effectiveFlow.value === 'paginated')
+  if (dir) wheelQueue.push(dir)
 }
 
 /** 摸鱼入口在「阅读模式」面板里: 先关面板再进入 */
@@ -1000,15 +1013,19 @@ function enterStealthFromModes() {
   void setStealth(true)
 }
 
-function turnPage(dir: TurnInput) {
+function goPage(dir: TurnInput) {
   stealthAnchor = null
   interruptTTSForReposition()
   hideBars()
-  if (!view) return
+  if (!view) return Promise.resolve()
   const bookRtl = view.book?.dir === 'rtl'
   // 固定版式 (漫画等) 的渲染器不报版面方向: 左右跟着书的翻页方向
   const layout = { ...(view.renderer?.layoutDirection ?? { vertical: false, rtl: bookRtl }), bookRtl }
-  void (turnDirection(dir, layout) === 'next' ? view.next() : view.prev())
+  return Promise.resolve(turnDirection(dir, layout) === 'next' ? view.next() : view.prev())
+}
+
+function turnPage(dir: TurnInput) {
+  void goPage(dir)
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -2486,8 +2503,8 @@ function onSectionLoad(e: CustomEvent) {
   doc.addEventListener('wheel', () => { if (autoReading.value) holdAutoScroll(1500) }, { passive: true })
   // 听书时读者自己滑动正文: 暂不跟随朗读句 (见 noteReaderSteer)
   doc.addEventListener('wheel', noteReaderSteer, { passive: true })
-  // 摸鱼模式常常只用鼠标: 分页排版下滚轮翻页
-  doc.addEventListener('wheel', stealthWheel, { passive: true })
+  // 分页排版: 滚轮 / 触控板翻页 (正文在 iframe 里, 事件不会冒到外层)
+  doc.addEventListener('wheel', onReaderWheel, { passive: false })
   doc.addEventListener('touchmove', noteReaderSteer, { passive: true })
   doc.addEventListener('keydown', (e: KeyboardEvent) => {
     if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) noteReaderSteer()
@@ -3197,6 +3214,7 @@ onMounted(async () => {
     view.addEventListener('touchmove', onMarginTouchMove, { passive: true })
     // 正文两侧留白处滚轮 / 滑动、鼠标拖滚动条 (滚动容器在渲染器的 shadow DOM 里, 事件落在 foliate-view 上)
     view.addEventListener('wheel', noteReaderSteer, { passive: true })
+    view.addEventListener('wheel', onReaderWheel, { passive: false })
     view.addEventListener('touchmove', noteReaderSteer, { passive: true })
     view.addEventListener('pointerdown', (e: PointerEvent) => { if (e.pointerType === 'mouse') noteReaderSteer() })
     view.addEventListener('load', onSectionLoad)
