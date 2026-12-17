@@ -1046,6 +1046,10 @@ export default {
   'reader.highlightEmptyHint': 'Select text to highlight it or jot down a thought',
   // ---- Excerpts: copy / export / quote cards ----
   'notes.copyAll': 'Copy all · {n}',
+  'notes.expandAll': 'Expand all',
+  'notes.collapseAll': 'Collapse all',
+  'notes.expandChapter': 'Expand {chapter}, {n} highlights',
+  'notes.collapseChapter': 'Collapse {chapter}, {n} highlights',
   'notes.page': 'Page {n}',
   'notes.export': 'Export',
   'notes.exportTitle': 'Export notes from {title}',

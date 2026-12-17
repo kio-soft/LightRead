@@ -87,6 +87,7 @@ import { sendSelectionToDevices } from '../../services/transfer/index.ts'
 import { HIGHLIGHT_TEXT_MAX, hitsAnnotation } from '../../services/annotationContext.ts'
 import { useNotesTools } from '../../composables/useNotesTools.ts'
 import NotesExportDialog from '../../components/NotesExportDialog.vue'
+import HighlightTree from '../../components/HighlightTree.vue'
 import QuoteCardDialog from '../../components/QuoteCardDialog.vue'
 import { pdfOpenView, setPdfViewChoice } from '../../services/pdfReflow/viewMode'
 import { anchorForPage } from '../../services/pdfReflow/book'
@@ -4083,20 +4084,27 @@ onBeforeUnmount(() => {
         </div>
         <div class="panel-body">
           <template v-if="annoTab === 'highlight'">
-            <template v-for="g in notes.highlightGroups" :key="g.items[0].id">
-              <div v-if="g.chapter" class="anno-chapter">{{ g.chapter }}</div>
-              <div v-for="a in g.items" :key="a.id" class="anno-item" @click="gotoAnnotation(a)">
-                <span class="anno-dot" :style="{ background: HIGHLIGHT_COLORS[a.color] ?? a.color }" />
-                <span class="anno-body">
-                  <span class="anno-text">{{ a.text }}</span>
-                  <span v-if="a.note" class="anno-note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-4.3 3.4A1 1 0 0 1 4 19.6V6a2 2 0 0 1 1-2zm1 2v11.5L9.3 15H19V6H6zm2 2.5h8a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2zm0 3h5a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2z"/></svg>{{ a.note }}</span>
-                </span>
-                <span class="anno-acts">
-                  <button class="icon-btn anno-act" :title="t('notes.copyOne')" :aria-label="t('notes.copyOne')" @click.stop="notes.copyOne(a)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8V3zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9H5z"/></svg></button>
-                  <button class="icon-btn anno-act" :title="t('notes.makeCard')" :aria-label="t('notes.makeCard')" @click.stop="notes.cardFromAnnotation(a)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h12V5H6zm2.6 3.2c.5-.6 1.3-1 2.1-1.1l.3 1.3c-.5.1-.9.4-1.1.8.9.2 1.5 1 1.5 1.9a2 2 0 0 1-2.1 2c-1.2 0-2-1-2-2.3 0-1 .4-1.9 1.3-2.6zm5 0c.5-.6 1.3-1 2.1-1.1l.3 1.3c-.5.1-.9.4-1.1.8.9.2 1.5 1 1.5 1.9a2 2 0 0 1-2.1 2c-1.2 0-2-1-2-2.3 0-1 .4-1.9 1.3-2.6zM8 15h8v2H8v-2z"/></svg></button>
-                </span>
-              </div>
-            </template>
+            <p v-if="highlights.length && notes.resolving && !notes.highlightGroups.some(g => g.chapter)" class="panel-empty">{{ t('notes.resolving') }}</p>
+            <HighlightTree
+              v-else
+              :key="bookId"
+              :groups="notes.highlightGroups"
+              :current-chapter="chapterLabel"
+            >
+              <template #item="{ item: a }">
+                <div class="anno-item" @click="gotoAnnotation(a)">
+                  <span class="anno-dot" :style="{ background: HIGHLIGHT_COLORS[a.color] ?? a.color }" />
+                  <span class="anno-body">
+                    <span class="anno-text">{{ a.text }}</span>
+                    <span v-if="a.note" class="anno-note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-4.3 3.4A1 1 0 0 1 4 19.6V6a2 2 0 0 1 1-2zm1 2v11.5L9.3 15H19V6H6zm2 2.5h8a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2zm0 3h5a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2z"/></svg>{{ a.note }}</span>
+                  </span>
+                  <span class="anno-acts">
+                    <button class="icon-btn anno-act" :title="t('notes.copyOne')" :aria-label="t('notes.copyOne')" @click.stop="notes.copyOne(a)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8V3zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9H5z"/></svg></button>
+                    <button class="icon-btn anno-act" :title="t('notes.makeCard')" :aria-label="t('notes.makeCard')" @click.stop="notes.cardFromAnnotation(a)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h12V5H6zm2.6 3.2c.5-.6 1.3-1 2.1-1.1l.3 1.3c-.5.1-.9.4-1.1.8.9.2 1.5 1 1.5 1.9a2 2 0 0 1-2.1 2c-1.2 0-2-1-2-2.3 0-1 .4-1.9 1.3-2.6zm5 0c.5-.6 1.3-1 2.1-1.1l.3 1.3c-.5.1-.9.4-1.1.8.9.2 1.5 1 1.5 1.9a2 2 0 0 1-2.1 2c-1.2 0-2-1-2-2.3 0-1 .4-1.9 1.3-2.6zM8 15h8v2H8v-2z"/></svg></button>
+                  </span>
+                </div>
+              </template>
+            </HighlightTree>
             <p v-if="!highlights.length" class="panel-empty">{{ t('reader.highlightEmptyHint') }}</p>
           </template>
           <template v-else>
@@ -4730,15 +4738,6 @@ onBeforeUnmount(() => {
   background: var(--bg);
   border-radius: 6px;
   padding: 6px 8px;
-}
-.anno-chapter {
-  margin: var(--space-3) var(--space-2) var(--space-1);
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  color: var(--text-3);
-}
-.anno-chapter:first-child {
-  margin-top: 0;
 }
 .anno-acts {
   display: flex;
