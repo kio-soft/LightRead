@@ -1013,6 +1013,10 @@ export default {
   'reader.highlightEmptyHint': '选中文字，就能划线、写下想法',
   // ---- 书摘：复制 / 导出 / 金句卡片 ----
   'notes.copyAll': '复制全部 · {n}',
+  'notes.expandAll': '全部展开',
+  'notes.collapseAll': '全部收起',
+  'notes.expandChapter': '展开 {chapter}，{n} 条',
+  'notes.collapseChapter': '收起 {chapter}，{n} 条',
   'notes.page': '第 {n} 页',
   'notes.export': '导出',
   'notes.exportTitle': '导出《{title}》的笔记',

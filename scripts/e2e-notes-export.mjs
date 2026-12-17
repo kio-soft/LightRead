@@ -223,6 +223,43 @@ try {
     await p.locator('.app-modal-close').click()
   })
 
+  await step('long highlight list collapses by chapter', async () => {
+    await storage(async (s, bookId) => {
+      const list = await s.listAnnotations(bookId)
+      const src = list.find(a => a.kind !== 'bookmark' && a.text.includes('窗前'))
+      for (let i = 0; i < 40; i++) {
+        const { id, ...rest } = src
+        await s.addAnnotation({ ...rest, text: `副本${i} ${rest.text}`, createdAt: rest.createdAt + i + 1 })
+      }
+    })
+    await p.reload()
+    await p.waitForFunction(() => document.querySelector('foliate-view')?.renderer?.getContents?.().length, null, { timeout: 60000 })
+    await openNotesPanel()
+    await p.locator('.anno-chapter-row').nth(1).waitFor({ timeout: 30000 })
+    const rows = await p.locator('.anno-chapter-row').evaluateAll(els => els.map(el => ({
+      name: el.querySelector('.anno-chapter')?.textContent?.trim() ?? '',
+      open: el.getAttribute('aria-expanded'),
+    })))
+    assert.deepEqual(rows.map(r => r.name), ['第一章 初见', '第二章 重逢'])
+    assert.ok(rows.some(r => r.open === 'false'), 'long list starts collapsed')
+    assert.ok(rows.filter(r => r.open === 'true').length <= 1, 'at most the chapter being read stays open')
+    if (await p.locator('.anno-chapter-row.current').count()) {
+      assert.equal(await p.locator('.anno-chapter-row.current').getAttribute('aria-expanded'), 'true')
+    }
+    await shot('notes-collapsed')
+    await p.getByRole('button', { name: '全部展开', exact: true }).click()
+    const texts = await p.locator('.anno-item .anno-text').allInnerTexts()
+    assert.ok(texts.some(t => t.startsWith('窗前的树叶')), 'chapter 1 still in book order after expand')
+    assert.ok(texts.at(-1).startsWith('记录与阅读'), 'chapter 2 stays last')
+    await p.getByRole('button', { name: '全部收起', exact: true }).click()
+    assert.equal(await p.locator('.anno-item').count(), 0)
+    const name = await p.locator('.anno-chapter').first().innerText()
+    await p.locator('.anno-chapter-row').filter({ hasText: name }).click()
+    assert.equal(await p.locator('.anno-chapter-row').first().getAttribute('aria-expanded'), 'true')
+    assert.ok(await p.locator('.anno-item').count() > 0)
+    await shot('notes-tree')
+  })
+
   assert.deepEqual(errors, [], 'page errors')
   console.log('ALL PASS', out)
 } catch (e) {
