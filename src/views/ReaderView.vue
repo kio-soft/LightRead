@@ -68,11 +68,14 @@ import ReadingModeLayer from '../components/ReadingModeLayer.vue'
 import DianjingToggle from '../components/DianjingToggle.vue'
 import DianjingConsent from '../components/DianjingConsent.vue'
 import DianjingCard from '../components/DianjingCard.vue'
+import FootnotePopover from '../components/FootnotePopover.vue'
 import DianjingChapterCard from '../components/DianjingChapterCard.vue'
 import DianjingOutline from '../components/DianjingOutline.vue'
 import DianjingSkim from '../components/DianjingSkim.vue'
 import DianjingStatus from '../components/DianjingStatus.vue'
 import { useDianjing } from '../composables/useDianjing'
+import { useFootnotePopup } from '../composables/useFootnotePopup'
+import { footnoteRefKind, isFootnoteLinkTarget } from '../services/footnotePopup'
 import { djThemeName } from '../services/dianjing/theme'
 import { useAmbient } from '../services/ambient'
 import type { ReadingModeProgress } from '../services/readingModes/progress'
@@ -114,8 +117,11 @@ const settingsOpen = ref(false)
 const barsVisible = ref(true)
 let barsTimer: ReturnType<typeof setTimeout> | undefined
 
+let view: any = null
+const footnotes = useFootnotePopup(() => view)
+
 const anyOverlayOpen = () =>
-  panel.value !== 'none' || settingsOpen.value || ttsPanel.value || modes.panelOpen.value || ambientPanel.value || !!activeAnnotation.value || jumpOpen.value || dj.overlayOpen.value
+  panel.value !== 'none' || settingsOpen.value || ttsPanel.value || modes.panelOpen.value || ambientPanel.value || !!activeAnnotation.value || jumpOpen.value || dj.overlayOpen.value || !!footnotes.note.value
 
 /** 显示工具栏; autoHide 时若几秒内无交互且无面板打开则自动隐去 */
 function showBars(autoHide = false) {
@@ -149,6 +155,7 @@ function closeOverlays() {
   ambientPanel.value = false
   activeAnnotation.value = null
   jumpOpen.value = false
+  footnotes.close()
 }
 
 function togglePanel(name: PanelName) {
@@ -178,7 +185,7 @@ function openModes() {
 }
 
 /** 手机端抽屉打开时显示遮罩 (桌面端遮罩由 CSS 隐藏) */
-const sheetOpen = computed(() => panel.value !== 'none' || settingsOpen.value || ttsPanel.value || modes.panelOpen.value || ambientPanel.value)
+const sheetOpen = computed(() => panel.value !== 'none' || settingsOpen.value || ttsPanel.value || modes.panelOpen.value || ambientPanel.value || !!footnotes.note.value)
 
 // ---- 一键全屏沉浸 ----
 const isFullscreen = ref(false)
@@ -420,7 +427,6 @@ const autoReading = ref(false)
 const autoPaused = ref(false)
 let autoTimer: ReturnType<typeof setInterval> | undefined
 
-let view: any = null
 let Overlayer: any = null
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 /** 节流中待保存的最新进度 */
@@ -558,6 +564,7 @@ watch(() => (stealth.value ? `${settings.stealth.fontFamily}|${stealthColor(sett
 // 拖动窗口 / 分屏改变宽度: 竖屏留白按像素算, 跨过手机宽度时边带也变; 几何没变就不重排
 let geometryTimer: ReturnType<typeof setTimeout> | undefined
 function onWindowResize() {
+  footnotes.follow()
   clearTimeout(geometryTimer)
   geometryTimer = setTimeout(() => {
     if (view && JSON.stringify(layoutGeometry()) !== appliedGeometry) applyPrefs()
@@ -574,6 +581,7 @@ let leaving = false
 
 function onRelocate(e: CustomEvent) {
   if (leaving) return
+  footnotes.follow()
   // 页首落在译文里时, 保存的位置改到该段原文末尾 (要在读取 cfi 之前)
   if (view) tr.fixRelocate(e.detail, (i, r) => view.getCFI(i, r))
   tr.onRelocate(e.detail)
@@ -1020,6 +1028,17 @@ function handleKeydown(e: KeyboardEvent) {
   // 阅读模式快捷键 (M 面板 / Shift+T 打字机; 打字机运行中空格暂停等)
   if (modes.handleKey(e)) return
   if (dj.handleKey(e)) return
+  if (footnotes.note.value) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      footnotes.close()
+      return
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'PageUp' || e.key === 'PageDown' || e.key === ' ') {
+      e.preventDefault()
+      return
+    }
+  }
   if (e.key === 'ArrowLeft') turnPage('left')
   else if (e.key === 'ArrowRight') turnPage('right')
   else if (e.key === 'PageUp') turnPage('prev')
@@ -2389,11 +2408,13 @@ function onSectionLoad(e: CustomEvent) {
     }, 300)
   })
   // 点击正文时收起目录等侧栏和浮层; 若这一下是为了收面板, 不再触发翻页
-  doc.addEventListener('mousedown', () => {
-    overlayDismissed = panel.value !== 'none' || settingsOpen.value || !!activeAnnotation.value
+  doc.addEventListener('mousedown', (e: MouseEvent) => {
+    const keepNote = isFootnoteLinkTarget(e.target)
+    overlayDismissed = panel.value !== 'none' || settingsOpen.value || !!activeAnnotation.value || (!!footnotes.note.value && !keepNote)
     panel.value = 'none'
     settingsOpen.value = false
     activeAnnotation.value = null
+    if (!keepNote) footnotes.close()
   })
   doc.addEventListener('click', (e: MouseEvent) => {
     // 触屏轻点已在 touchend 处理过, 吞掉其后的合成 click
@@ -2460,10 +2481,12 @@ function onSectionLoad(e: CustomEvent) {
     if (st.moved > 10) return
     if (Date.now() - st.t > 350) return
     e.stopImmediatePropagation()
-    if (panel.value !== 'none' || settingsOpen.value || activeAnnotation.value) {
+    const keepNote = isFootnoteLinkTarget(e.target)
+    if (panel.value !== 'none' || settingsOpen.value || activeAnnotation.value || (!!footnotes.note.value && !keepNote)) {
       panel.value = 'none'
       settingsOpen.value = false
       activeAnnotation.value = null
+      if (!keepNote) footnotes.close()
     } else {
       onContentClick(t0.clientX, doc, e.target as Element, t0.clientY)
     }
@@ -2638,12 +2661,24 @@ function handleTapZone(x: number, y: number, rect: DOMRect) {
  * 页眉页脚 (章节名 / 进度那条带) 在正文 iframe 之外, 点这里的事件落在 foliate-view 上,
  * 原本什么也不发生; 手机上拇指常点到页面最下沿, 按与正文相同的分区处理
  */
+function onViewLink(e: Event) {
+  const a = (e as CustomEvent<{ a?: Element }>).detail?.a
+  if (a && footnoteRefKind(a) !== 'no') dismissSelection()
+  footnotes.onLink(e)
+}
+
+function openFootnoteLink(href: string) {
+  footnotes.close()
+  view?.goTo(href)?.catch(() => toast(t('reader.cantGoto'), 'error'))
+}
+
 function onMarginClick(e: MouseEvent) {
   if (e.target !== view || loading.value) return
-  if (panel.value !== 'none' || settingsOpen.value || activeAnnotation.value) {
+  if (panel.value !== 'none' || settingsOpen.value || activeAnnotation.value || footnotes.note.value) {
     panel.value = 'none'
     settingsOpen.value = false
     activeAnnotation.value = null
+    footnotes.close()
     return
   }
   const rect = container.value?.getBoundingClientRect()
@@ -2998,7 +3033,7 @@ const modes = useReadingModes({
   isAutoReading: () => autoReading.value,
   isTTSActive: () => ttsState.value === 'playing',
   pauseWhen: () => panel.value !== 'none' || settingsOpen.value || ttsPanel.value || jumpOpen.value || ambientPanel.value
-    || !!activeAnnotation.value || !!lateDj.value?.overlayOpen.value,
+    || !!activeAnnotation.value || !!lateDj.value?.overlayOpen.value || !!footnotes.note.value,
   beforePanelOpen: closeOverlays,
   // 沉浸: 安卓隐藏系统栏 + 常亮 (网页 / 桌面用 Wake Lock), 并收起工具栏
   onImmersiveChange: on => {
@@ -3211,6 +3246,7 @@ onMounted(async () => {
         activeAnnotation.value = found
       }
     })
+    view.addEventListener('link', onViewLink)
 
     const { makeFoliateBook } = await import('../services/foliateBook')
     await view.open(await makeFoliateBook(file))
@@ -3561,6 +3597,14 @@ onBeforeUnmount(() => {
     <!-- 点睛阅读: 首次同意 / 解释卡 / 章首要义 / 脉络 / 速读 / 状态 -->
     <DianjingConsent v-if="dj.consentOpen.value" :dj="dj" />
     <DianjingCard v-if="dj.card.value" :dj="dj" />
+    <FootnotePopover
+      v-if="footnotes.note.value"
+      :label="footnotes.note.value.label"
+      :html="footnotes.note.value.html"
+      :rect="footnotes.note.value.rect"
+      @close="footnotes.close()"
+      @navigate="openFootnoteLink"
+    />
     <DianjingChapterCard v-if="dj.chapterCard.value" :dj="dj" />
     <DianjingOutline v-if="dj.outlineOpen.value" :dj="dj" />
     <DianjingSkim v-if="dj.skimOpen.value" :dj="dj" />

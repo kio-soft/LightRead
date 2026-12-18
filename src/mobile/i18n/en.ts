@@ -1020,6 +1020,7 @@ export default {
   'reader.saveNote': "Save note",
   'reader.highlighted': 'Highlighted',
   'reader.noteSaved': 'Note saved',
+  'reader.footnote': 'Note',
   'reader.bookmarkAdded': 'Bookmark added',
   'reader.bookmarkRemoved': 'Bookmark removed',
   'reader.position': 'Position',
