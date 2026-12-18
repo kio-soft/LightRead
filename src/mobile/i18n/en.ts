@@ -1052,6 +1052,8 @@ export default {
   'notes.collapseAll': 'Collapse all',
   'notes.expandChapter': 'Expand {chapter}, {n} highlights',
   'notes.collapseChapter': 'Collapse {chapter}, {n} highlights',
+  'notes.expandNote': 'Expand',
+  'notes.collapseNote': 'Collapse',
   'notes.page': 'Page {n}',
   'notes.export': 'Export',
   'notes.exportTitle': 'Export notes from {title}',

@@ -20,6 +20,7 @@ import { HIGHLIGHT_TEXT_MAX } from '../../services/annotationContext.ts'
 import { useNotesTools } from '../../composables/useNotesTools.ts'
 import NotesExportDialog from '../../components/NotesExportDialog.vue'
 import HighlightTree from '../../components/HighlightTree.vue'
+import AnnoNote from '../../components/AnnoNote.vue'
 import QuoteCardDialog from '../../components/QuoteCardDialog.vue'
 import {
   extractParagraphsFromItems,
@@ -4593,7 +4594,7 @@ onBeforeUnmount(() => clearTimeout(phoneBarsTimer))
                 <span class="anno-dot" :style="{ background: HIGHLIGHT_COLORS[a.color] ?? a.color }" />
                 <div class="anno-main">
                   <p class="anno-text">{{ a.text }}</p>
-                  <p v-if="a.note" class="anno-note">{{ a.note }}</p>
+                  <AnnoNote v-if="a.note" :note="a.note" />
                   <span class="anno-page">P{{ decodeLoc(a.cfi)?.page }}</span>
                 </div>
                 <button class="icon-btn anno-act" :title="t('notes.copyOne')" :aria-label="t('notes.copyOne')" @click.stop="notes.copyOne(a)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8V3zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9H5z"/></svg></button>

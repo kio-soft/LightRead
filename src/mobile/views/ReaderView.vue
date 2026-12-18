@@ -92,6 +92,7 @@ import { HIGHLIGHT_TEXT_MAX, hitsAnnotation } from '../../services/annotationCon
 import { useNotesTools } from '../../composables/useNotesTools.ts'
 import NotesExportDialog from '../../components/NotesExportDialog.vue'
 import HighlightTree from '../../components/HighlightTree.vue'
+import AnnoNote from '../../components/AnnoNote.vue'
 import QuoteCardDialog from '../../components/QuoteCardDialog.vue'
 import { pdfOpenView, setPdfViewChoice } from '../../services/pdfReflow/viewMode'
 import { anchorForPage } from '../../services/pdfReflow/book'
@@ -4165,7 +4166,7 @@ onBeforeUnmount(() => {
                   <span class="anno-dot" :style="{ background: HIGHLIGHT_COLORS[a.color] ?? a.color }" />
                   <span class="anno-body">
                     <span class="anno-text">{{ a.text }}</span>
-                    <span v-if="a.note" class="anno-note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-4.3 3.4A1 1 0 0 1 4 19.6V6a2 2 0 0 1 1-2zm1 2v11.5L9.3 15H19V6H6zm2 2.5h8a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2zm0 3h5a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2z"/></svg>{{ a.note }}</span>
+                    <AnnoNote v-if="a.note" :note="a.note" icon />
                   </span>
                   <span class="anno-acts">
                     <button class="icon-btn anno-act" :title="t('notes.copyOne')" :aria-label="t('notes.copyOne')" @click.stop="notes.copyOne(a)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8V3zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9H5z"/></svg></button>
@@ -4807,6 +4808,9 @@ onBeforeUnmount(() => {
   background: var(--bg);
   border-radius: 6px;
   padding: 6px 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
 }
 .anno-acts {
   display: flex;
