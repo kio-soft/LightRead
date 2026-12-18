@@ -73,12 +73,31 @@ function onBodyClick(e: MouseEvent) {
   emit('navigate', href)
 }
 
+function fitGlyphs() {
+  const root = el.value
+  if (!root) return
+  for (const img of root.querySelectorAll('img')) {
+    const mark = () => {
+      const w = img.naturalWidth
+      const h = img.naturalHeight
+      if (w > 0 && h > 0 && h <= 160 && w <= h * 1.6) img.classList.add('fn-glyph')
+      place()
+    }
+    if (img.complete) mark()
+    else img.addEventListener('load', mark, { once: true })
+  }
+}
+
 watch(() => [props.rect.left, props.rect.top, props.rect.bottom, props.rect.right, props.html, phone.value], () => {
-  nextTick(place)
+  nextTick(() => {
+    fitGlyphs()
+    place()
+  })
 })
 
 onMounted(async () => {
   await nextTick()
+  fitGlyphs()
   place()
   el.value?.focus({ preventScroll: true })
   window.addEventListener('keydown', onKey)
@@ -154,6 +173,20 @@ onBeforeUnmount(() => {
 }
 .fn-body :deep(a) {
   color: var(--brand);
+}
+/* 生僻字在书里是 1em 高的字图, 去掉书内样式后按原图像素会撑满弹层 */
+.fn-body :deep(img) {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+.fn-body :deep(img.inline),
+.fn-body :deep(img.inline1),
+.fn-body :deep(img.fn-glyph) {
+  height: 1em;
+  width: auto;
+  margin-bottom: -0.1em;
+  vertical-align: baseline;
 }
 .fn-sheet {
   left: 0;
