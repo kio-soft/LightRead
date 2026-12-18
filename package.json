@@ -76,6 +76,7 @@
     "test:reading-modes": "node --experimental-strip-types --test scripts/test-reading-modes.mjs",
     "test:reader-tap-zone": "node --experimental-strip-types --test scripts/test-reader-tap-zone.mjs",
     "test:wheel-page-turn": "node --experimental-strip-types --test scripts/test-wheel-page-turn.mjs",
+    "test:footnote": "node --experimental-strip-types --test scripts/test-footnote-popup.mjs",
     "test:reading-focus": "node --experimental-strip-types --test scripts/test-reading-focus.mjs",
     "test:reader-feedback": "node --experimental-strip-types --test scripts/test-reader-feedback.mjs",
     "corpus:fetch": "node scripts/format-corpus/fetch.mjs",
