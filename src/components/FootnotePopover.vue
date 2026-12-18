@@ -160,6 +160,8 @@ onBeforeUnmount(() => {
 .fn-body {
   overflow: auto;
   max-height: min(40vh, 16rem);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
   font-size: var(--fs-body);
   line-height: var(--lh-relaxed);
   color: var(--text);
