@@ -39,8 +39,15 @@ export interface ExtractedNote {
   html: string
 }
 
+export interface FootnotePlace {
+  index: number
+  id: string
+}
+
 export interface LoadedNote extends ExtractedNote {
   release?: () => void
+  /** 章末注释所在的章节和元素, 弹层上的跳转用它, 不靠 kindle:pos */
+  place?: FootnotePlace
 }
 
 function typesOf(el: Element): Set<string> {
@@ -266,6 +273,25 @@ function localNoteStart(a: Element): Element | null {
   return hits.length === 1 ? hits[0] : null
 }
 
+function placeId(el: Element | null): string | null {
+  if (!el) return null
+  const own = el.getAttribute('id')
+  if (own) return own
+  const parent = el.parentElement
+  const parentId = parent && parent !== el.ownerDocument?.body ? parent.getAttribute('id') : null
+  if (parentId) return parentId
+  return el.querySelector('[id]')?.getAttribute('id') ?? null
+}
+
+function placeFor(view: { renderer?: { getContents?: () => Array<{ index?: number; doc?: Document }> } } | null, el: Element | null, index: number): FootnotePlace | undefined {
+  const id = placeId(el)
+  if (!id) return undefined
+  const doc = el?.ownerDocument
+  const open = doc ? view?.renderer?.getContents?.()?.find(c => c.doc === doc) : undefined
+  const at = typeof open?.index === 'number' ? open.index : index
+  return at >= 0 ? { index: at, id } : undefined
+}
+
 function baseHrefFor(view: { book?: { sections?: Array<{ id?: string }> }; renderer?: { getContents?: () => Array<{ index?: number; doc?: Document }> } } | null, doc: Document): string {
   const open = view?.renderer?.getContents?.()?.find(c => c.doc === doc)
   const id = open && view?.book?.sections?.[open.index ?? -1]?.id
@@ -313,7 +339,9 @@ export async function loadFootnote(view: any, href: string, kind: NoteRefKind, s
   if (kind === 'no') return null
   const local = source ? localNoteStart(source) : null
   if (local?.ownerDocument) {
-    return extractFootnote(local.ownerDocument, href, baseHrefFor(view, local.ownerDocument), kind, local)
+    const note = extractFootnote(local.ownerDocument, href, baseHrefFor(view, local.ownerDocument), kind, local)
+    if (!note) return null
+    return { ...note, place: placeFor(view, local, -1) }
   }
   const book = view?.book
   if (!book?.resolveHref) return null
@@ -323,7 +351,14 @@ export async function loadFootnote(view: any, href: string, kind: NoteRefKind, s
   if (index < 0) return null
   const section = book.sections?.[index]
   const base = section?.id || href.split('#')[0] || ''
-  const take = (doc: Document) => noteInDoc(doc, href, base, kind, resolved?.anchor)
+  const take = (doc: Document, release?: () => void) => {
+    const found = locateNote(doc, href, resolved?.anchor)
+    const note = found ? extractFootnote(doc, href, base, kind, found) : null
+    if (!note) return null
+    const loaded: LoadedNote = { ...note, place: placeFor(view, found, index) }
+    if (release) loaded.release = release
+    return loaded
+  }
   const open = view.renderer?.getContents?.()?.find((c: { index?: number; doc?: Document }) => c.index === index && c.doc)
   if (open?.doc) return take(open.doc)
   if (typeof section?.load === 'function') {
@@ -333,12 +368,12 @@ export async function loadFootnote(view: any, href: string, kind: NoteRefKind, s
       try {
         const html = await fetch(url).then(r => r.text())
         const doc = new DOMParser().parseFromString(html, 'text/html')
-        const note = take(doc)
+        const note = take(doc, () => { try { section.unload?.() } catch { /* 这一章已经卸过 */ } })
         if (!note) {
           section.unload?.()
           return null
         }
-        return { ...note, release: () => { try { section.unload?.() } catch { /* 这一章已经卸过 */ } } }
+        return note
       } catch {
         try { section.unload?.() } catch { /* 这一章已经卸过 */ }
         return null
@@ -352,13 +387,19 @@ export async function loadFootnote(view: any, href: string, kind: NoteRefKind, s
   return null
 }
 
-function noteInDoc(doc: Document, href: string, base: string, kind: NoteRefKind, anchor?: (doc: Document) => unknown): ExtractedNote | null {
-  const byId = extractFootnote(doc, href, base, kind)
-  if (byId) return byId
+function locateNote(doc: Document, href: string, anchor?: (doc: Document) => unknown): Element | null {
+  const id = fragmentId(href)
+  if (id) {
+    const byId = findById(doc, id)
+    if (byId) return byId
+  }
   if (!anchor) return null
-  let located: unknown = null
-  try { located = anchor(doc) } catch { return null }
-  return located instanceof Element ? extractFootnote(doc, href, base, kind, located) : null
+  try {
+    const located = anchor(doc)
+    return located instanceof Element ? located : null
+  } catch {
+    return null
+  }
 }
 
 export function anchorRect(el: Element): AnchorRect {

@@ -988,6 +988,7 @@ export default {
   'reader.highlighted': 'Highlighted',
   'reader.noteSaved': 'Note saved',
   'reader.footnote': 'Note',
+  'reader.footnoteGoto': 'Go to note',
   'reader.bookmarkAdded': 'Bookmark added',
   'reader.bookmarkRemoved': 'Bookmark removed',
   'reader.position': 'Position',

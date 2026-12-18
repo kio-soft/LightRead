@@ -3602,7 +3602,9 @@ onBeforeUnmount(() => {
       :label="footnotes.note.value.label"
       :html="footnotes.note.value.html"
       :rect="footnotes.note.value.rect"
+      :can-goto="!!footnotes.note.value.place"
       @close="footnotes.close()"
+      @goto="footnotes.goto()"
       @navigate="openFootnoteLink"
     />
     <DianjingChapterCard v-if="dj.chapterCard.value" :dj="dj" />

@@ -2,16 +2,22 @@
  * 阅读页上的注释弹层: 拦住 foliate 的 link 事件, 能对上注释就弹出, 否则照旧跳转。
  */
 import { onBeforeUnmount, ref } from 'vue'
-import { anchorOnScreen, anchorRect, footnoteRefKind, loadFootnote, type AnchorRect } from '../services/footnotePopup'
+import { anchorOnScreen, anchorRect, footnoteRefKind, loadFootnote, type AnchorRect, type FootnotePlace } from '../services/footnotePopup'
 
 export interface FootnoteState {
   href: string
   html: string
   label: string
   rect: AnchorRect
+  place?: FootnotePlace
 }
 
-export function useFootnotePopup(getView: () => { goTo?: (href: string) => Promise<unknown> } | null) {
+type ReaderView = {
+  goTo?: (href: string) => Promise<unknown>
+  renderer?: { goTo?: (target: { index: number; anchor: (doc: Document) => Element | null }) => Promise<unknown> }
+} | null
+
+export function useFootnotePopup(getView: () => ReaderView) {
   const note = ref<FootnoteState | null>(null)
   let token = 0
   let release: (() => void) | undefined
@@ -75,7 +81,7 @@ export function useFootnotePopup(getView: () => { goTo?: (href: string) => Promi
         return
       }
       release = result.release
-      note.value = { href, html: result.html, label, rect }
+      note.value = { href, html: result.html, label, rect, place: result.place }
     }).catch(() => {
       if (my !== token) return
       anchorEl = null
@@ -84,6 +90,26 @@ export function useFootnotePopup(getView: () => { goTo?: (href: string) => Promi
     })
   }
 
+  /** 翻到章末这条注释。先按元素 id 落点, kindle:pos 对不上元素时不能靠它跳 */
+  async function goto() {
+    const current = note.value
+    if (!current) return
+    const place = current.place
+    const href = current.href
+    close()
+    const view = getView()
+    if (place && view?.renderer?.goTo) {
+      try {
+        await view.renderer.goTo({
+          index: place.index,
+          anchor: doc => doc.getElementById(place.id),
+        })
+        return
+      } catch { /* 再试书内链接 */ }
+    }
+    await view?.goTo?.(href)?.catch(() => {})
+  }
+
   onBeforeUnmount(close)
-  return { note, onLink, close, follow }
+  return { note, onLink, close, follow, goto }
 }

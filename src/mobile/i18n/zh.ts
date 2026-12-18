@@ -1021,6 +1021,7 @@ export default {
   'reader.highlighted': '已划线',
   'reader.noteSaved': '想法已保存',
   'reader.footnote': '注释',
+  'reader.footnoteGoto': '转到章末注释',
   'reader.bookmarkAdded': '已添加书签',
   'reader.bookmarkRemoved': '已移除书签',
   'reader.position': '位置',

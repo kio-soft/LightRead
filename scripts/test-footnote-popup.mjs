@@ -143,6 +143,7 @@ test('Kindle 的 kindle:pos 用同章 w1/m1 对上注释, 章末 .note 里的号
     }
     return globalThis.F.loadFootnote(view, body.getAttribute('href'), 'maybe', body).then(n => ({
       html: n?.html ?? null,
+      place: n?.place ?? null,
       bodyKind: globalThis.F.footnoteRefKind(body),
       backKind: globalThis.F.footnoteRefKind(back),
     }))
@@ -150,6 +151,7 @@ test('Kindle 的 kindle:pos 用同章 w1/m1 对上注释, 章末 .note 里的号
       <p class="note"><a id="m1"></a><a href="kindle:pos:fid:00G1:off:00000000M7">[1]</a> 估销册是预算册。</p>`)
   assert.equal(got.bodyKind, 'maybe')
   assert.equal(got.backKind, 'no')
+  assert.deepEqual(got.place, { index: 0, id: 'm1' })
   assert.match(got.html, /估销册是预算册/)
   assert.doesNotMatch(got.html, /\[1\]/)
 })

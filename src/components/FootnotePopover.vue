@@ -11,8 +11,9 @@ const props = defineProps<{
   label: string
   html: string
   rect: AnchorRect
+  canGoto?: boolean
 }>()
-const emit = defineEmits<{ close: []; navigate: [href: string] }>()
+const emit = defineEmits<{ close: []; navigate: [href: string]; goto: [] }>()
 
 const el = ref<HTMLElement | null>(null)
 const pos = ref<{ left: number; top: number } | null>(null)
@@ -123,9 +124,14 @@ onBeforeUnmount(() => {
   >
     <header class="fn-head">
       <span class="fn-label">{{ label || t('reader.footnote') }}</span>
-      <button type="button" class="btn btn-ghost btn-sm btn-icon" :aria-label="t('common.close')" :title="t('common.close')" @click="emit('close')">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-      </button>
+      <span class="fn-actions">
+        <button v-if="canGoto" type="button" class="btn btn-ghost btn-sm btn-icon" :aria-label="t('reader.footnoteGoto')" :title="t('reader.footnoteGoto')" @click="emit('goto')">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 12L12 4M7 4h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" :aria-label="t('common.close')" :title="t('common.close')" @click="emit('close')">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        </button>
+      </span>
     </header>
     <div class="fn-body" @click="onBodyClick" v-html="html" />
   </div>
@@ -147,6 +153,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+.fn-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
 }
 .fn-label {
   min-width: 0;
